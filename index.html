@@ -1,0 +1,2783 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Digital Gift — 360°</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03040c;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans Ethiopic", "Nyala", "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    /* 3D Canvas */
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+    #sceneCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top & Bottom HUD */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-pill {
+      pointer-events: auto;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(8, 10, 20, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+    .hud-btn {
+      pointer-events: auto;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(12, 14, 26, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .zoom-controls {
+      position: fixed;
+      right: 14px;
+      bottom: 78px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .zoom-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(12, 14, 26, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .zoom-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Discreet bottom-left 5-tap secret trigger zone */
+    .corner-secret-zone {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      width: 68px;
+      height: 68px;
+      z-index: 25;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(8, 10, 20, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      max-width: 96vw;
+      overflow-x: auto;
+    }
+    .nav-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease;
+    }
+    .nav-pill:active { transform: scale(0.95); }
+    .nav-red { background: rgba(255, 59, 31, 0.2); border-color: rgba(255, 59, 31, 0.75); color: #ff8a78; }
+    .nav-gold { background: rgba(245, 208, 32, 0.2); border-color: rgba(245, 208, 32, 0.75); color: #fde047; }
+    .nav-green { background: rgba(34, 197, 94, 0.2); border-color: rgba(34, 197, 94, 0.75); color: #4ade80; }
+    .nav-pink { background: rgba(236, 72, 153, 0.2); border-color: rgba(236, 72, 153, 0.75); color: #f9a8d4; }
+    .nav-cyan { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.75); color: #7dd3fc; }
+
+    /* Start Page Overlay */
+    #startOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at 50% 35%, rgba(38, 18, 58, 0.96), rgba(3, 4, 12, 0.99) 75%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+    #startOverlay.fade-out {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .start-card {
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      padding: 26px 22px;
+      border-radius: 22px;
+      background: rgba(10, 12, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 0 50px rgba(255, 77, 136, 0.24);
+    }
+    .start-badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(236, 72, 153, 0.16);
+      border: 1px solid rgba(244, 114, 182, 0.4);
+      color: #f9a8d4;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .start-title {
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(255, 77, 136, 0.55);
+    }
+    .start-sub {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fcd34d;
+      margin-top: 6px;
+      margin-bottom: 18px;
+    }
+    .counter-box {
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 12px;
+      margin-bottom: 18px;
+    }
+    .counter-label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.68);
+      margin-bottom: 10px;
+    }
+    .counter-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .counter-cell {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 4px;
+    }
+    .counter-num {
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .counter-unit {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.68);
+      margin-top: 2px;
+    }
+    .start-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(90deg, #ec4899, #f43f5e, #f59e0b);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(244, 63, 94, 0.5);
+      transition: transform 0.15s ease;
+    }
+    .start-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(2, 3, 10, 0.82);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.active {
+      display: flex;
+    }
+    .neon-panel {
+      background: rgba(6, 8, 15, 0.97);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 20px;
+      position: relative;
+      animation: popIn 0.2s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .neon-red { border: 2px solid #ff3b1f; box-shadow: 0 0 24px rgba(255, 59, 31, 0.35); }
+    .neon-gold { border: 2px solid #f5d020; box-shadow: 0 0 24px rgba(245, 208, 32, 0.35); }
+    .neon-green { border: 2px solid #22c55e; box-shadow: 0 0 24px rgba(34, 197, 94, 0.35); }
+    .neon-pink { border: 2px solid #ec4899; box-shadow: 0 0 26px rgba(236, 72, 153, 0.38); }
+    .neon-cyan { border: 2px solid #38bdf8; box-shadow: 0 0 26px rgba(56, 189, 248, 0.35); }
+
+    .close-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .message-body {
+      font-size: 15px;
+      line-height: 1.75;
+      white-space: pre-line;
+      color: rgba(255, 255, 255, 0.95);
+      padding: 4px 6px;
+    }
+    .btn-sm {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .textarea-edit {
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 59, 31, 0.6);
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    /* Memories Tabs & Grid */
+    .tab-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 208, 32, 0.45);
+      background: rgba(245, 208, 32, 0.1);
+      color: #fde047;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #f5d020;
+      color: #000;
+    }
+    .mem-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 520px) {
+      .mem-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .mem-card {
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(245, 208, 32, 0.55);
+      padding: 6px;
+      text-align: center;
+      cursor: pointer;
+      color: #fde047;
+    }
+    .mem-thumb {
+      width: 100%;
+      height: 86px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+    .mem-label {
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* Timeline */
+    .timeline {
+      border-left: 2px solid rgba(245, 208, 32, 0.5);
+      margin-left: 10px;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .tl-item {
+      position: relative;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(245, 208, 32, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .tl-dot {
+      position: absolute;
+      left: -23px;
+      top: 14px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #f5d020;
+      box-shadow: 0 0 10px #f5d020;
+    }
+    .tl-date { font-size: 11px; color: #fde047; font-weight: 700; }
+    .tl-title { font-size: 14px; font-weight: 800; margin: 2px 0; }
+    .tl-desc { font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+
+    /* Songs List */
+    .song-row {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(10, 28, 16, 0.72);
+      border: 1px solid #166534;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .song-row.active {
+      background: rgba(34, 197, 94, 0.2);
+      border: 2px solid #86efac;
+    }
+    .play-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: none;
+      background: #22c55e;
+      color: #000;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Gift Box / Vows & Surprise Reveal */
+    .gift-stage {
+      text-align: center;
+      padding: 10px 6px;
+    }
+    .gift-box-3d {
+      width: 110px;
+      height: 110px;
+      margin: 12px auto 18px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #ec4899, #be185d);
+      border: 2px solid #fbcfe8;
+      box-shadow: 0 0 28px rgba(236, 72, 153, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      cursor: pointer;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .gift-box-3d:hover {
+      transform: scale(1.06) rotate(-2deg);
+    }
+    .gift-box-3d.opened {
+      background: linear-gradient(145deg, #f59e0b, #db2777);
+      box-shadow: 0 0 36px rgba(245, 158, 11, 0.65);
+      transform: scale(1.03);
+    }
+    .vow-card {
+      text-align: left;
+      border-radius: 12px;
+      padding: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(244, 114, 182, 0.35);
+      margin-top: 14px;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+    .surprise-media-frame {
+      width: 100%;
+      max-height: 220px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(245, 208, 32, 0.55);
+      background: rgba(0, 0, 0, 0.65);
+      margin: 12px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .celebration-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(236, 72, 153, 0.16);
+      border: 1px dashed rgba(251, 207, 232, 0.65);
+      color: #fbcfe8;
+      font-size: 13px;
+      font-weight: 700;
+      animation: pulseGlow 1.8s infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { box-shadow: 0 0 8px rgba(236, 72, 153, 0.2); }
+      to { box-shadow: 0 0 20px rgba(251, 207, 232, 0.55); }
+    }
+
+    /* Customization Studio */
+    .custom-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .custom-tab {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.08);
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .custom-tab.active {
+      background: #38bdf8;
+      color: #030712;
+    }
+    .field-group { margin-bottom: 12px; }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-bottom: 5px;
+    }
+    .field-input, .field-textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #ffffff;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .field-textarea {
+      min-height: 92px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+    .editor-card {
+      padding: 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 10px;
+    }
+    .row-flex {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .save-toast {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.92);
+      color: #02130c;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .save-toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="saveToast" class="save-toast">✓ Saved • ተቀምጧል</div>
+
+  <!-- Start Page Overlay -->
+  <div id="startOverlay">
+    <div class="start-card">
+      <div class="start-badge">✨ 360° Interactive 3D Experience</div>
+      <h1 id="startTitleEl" class="start-title">POV:- በስራ ማህል DIGITAL GIFT ሲላክልሽ</h1>
+      <p id="startSubEl" class="start-sub">የፍቅር ስጦታ 💖</p>
+
+      <div class="counter-box">
+        <div class="counter-label">Together Since • አብረን የቆየንበት ጊዜ (<span id="anniversaryDateLabel">2023-02-14</span>)</div>
+        <div class="counter-grid">
+          <div class="counter-cell">
+            <div id="startYears" class="counter-num" style="color:#f472b6;">0</div>
+            <div class="counter-unit">Years / ዓመት</div>
+          </div>
+          <div class="counter-cell">
+            <div id="startMonths" class="counter-num" style="color:#fcd34d;">0</div>
+            <div class="counter-unit">Months / ወር</div>
+          </div>
+          <div class="counter-cell">
+            <div id="startDays" class="counter-num" style="color:#4ade80;">0</div>
+            <div class="counter-unit">Days / ቀን</div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="ydSecretTrigger"
+        onclick="handleSecretFiveTap()"
+        style="display:inline-block; margin-bottom:10px; padding:4px 14px; border-radius:999px; font-size:13px; font-weight:800; letter-spacing:4px; color:rgba(255,255,255,0.62); border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.04); cursor:pointer; transition:all 0.2s ease;"
+      >YD</div>
+
+      <button type="button" class="start-btn" onclick="startExperience()">
+        Start • ጀምር ✨
+      </button>
+    </div>
+  </div>
+
+  <!-- Pure HTML5 3D Canvas -->
+  <canvas id="sceneCanvas"></canvas>
+
+  <!-- Discreet Bottom-Left 5-Tap Trigger -->
+  <button
+    type="button"
+    class="corner-secret-zone"
+    aria-label="Secret Studio Trigger"
+    onclick="handleSecretFiveTap()"
+  ></button>
+
+  <!-- On-Screen Zoom Controls -->
+  <div class="zoom-controls">
+    <button type="button" class="zoom-btn" aria-label="Zoom In" onclick="zoomBy(-1.4)">+</button>
+    <button type="button" class="zoom-btn" aria-label="Reset Zoom" style="font-size:12px;" onclick="resetCameraView()">1:1</button>
+    <button type="button" class="zoom-btn" aria-label="Zoom Out" onclick="zoomBy(1.4)">−</button>
+  </div>
+
+  <!-- Bottom Quick-Jump Bar -->
+  <div class="bottom-bar">
+    <button type="button" class="nav-pill nav-red" onclick="openBoardModal('message')">💌 Message</button>
+    <button type="button" class="nav-pill nav-gold" onclick="openBoardModal('memories')">📷 Memories</button>
+    <button type="button" class="nav-pill nav-green" onclick="openBoardModal('songs')">🎵 Our Songs</button>
+    <button type="button" class="nav-pill nav-pink" onclick="openBoardModal('gift')">🎁 Vows &amp; Gift</button>
+  </div>
+
+  <!-- MODAL 1: A MESSAGE FOR YOU -->
+  <div id="messageModal" class="modal-backdrop" onclick="handleBackdrop(event, 'messageModal')">
+    <div class="neon-panel neon-red">
+      <button type="button" class="close-btn" onclick="closeModal('messageModal')">✕</button>
+      <h2 class="modal-title" style="color:#ff3b1f;">💌 A Message For You</h2>
+
+      <div class="counter-box" style="margin-bottom:14px;">
+        <div class="counter-label">አብረን የቆየንበት ጊዜ (Together Counter)</div>
+        <div class="counter-grid">
+          <div class="counter-cell">
+            <div id="msgYears" class="counter-num" style="color:#f472b6;">0</div>
+            <div class="counter-unit">Years / ዓመት</div>
+          </div>
+          <div class="counter-cell">
+            <div id="msgMonths" class="counter-num" style="color:#fcd34d;">0</div>
+            <div class="counter-unit">Months / ወር</div>
+          </div>
+          <div class="counter-cell">
+            <div id="msgDays" class="counter-num" style="color:#4ade80;">0</div>
+            <div class="counter-unit">Days / ቀን</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="messageDisplay" class="message-body"></div>
+
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,59,31,0.3); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn-sm" onclick="toggleMessageEdit()">✏️ Quick Edit Message</button>
+        <button type="button" class="btn-sm" style="border-color:rgba(245,208,32,0.5); color:#fde047;" onclick="closeModal('messageModal'); openBoardModal('memories'); switchMemoriesTab('timeline');">
+          📜 View Timeline
+        </button>
+      </div>
+      <div id="messageEditBox" class="hidden">
+        <textarea id="messageTextarea" rows="7" class="textarea-edit"></textarea>
+        <div style="margin-top:8px; text-align:right;">
+          <button type="button" class="btn-sm" style="background:#ff3b1f; border-color:#ff3b1f;" onclick="saveCustomMessage()">
+            Save Message
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: OUR MEMORIES & TIMELINE -->
+  <div id="memoriesModal" class="modal-backdrop" onclick="handleBackdrop(event, 'memoriesModal')">
+    <div class="neon-panel neon-gold">
+      <button type="button" class="close-btn" onclick="closeModal('memoriesModal')">✕</button>
+      <h2 class="modal-title" style="color:#f5d020;">📷 Our Memories</h2>
+
+      <div class="tab-row">
+        <button id="tabGridBtn" type="button" class="tab-btn active" onclick="switchMemoriesTab('grid')">🖼️ Photos &amp; Videos</button>
+        <button id="tabTimelineBtn" type="button" class="tab-btn" onclick="switchMemoriesTab('timeline')">📜 የፍቅር ታሪክ Timeline</button>
+      </div>
+
+      <div id="memoriesGridView">
+        <p style="text-align:center; font-size:12px; color:rgba(255,255,255,0.65); margin-bottom:10px;">
+          Tap any memory slot to upload a photo/video, edit caption/date, or view full size.
+        </p>
+        <div style="text-align:center; margin-bottom:12px;">
+          <label class="btn-sm" style="display:inline-block; cursor:pointer; background:#f5d020; color:#000; border-color:#f5d020; font-weight:800;">
+            📸 ሁሉንም ፎቶ በአንዴ አስገባ (Upload All Photos at Once)
+            <input type="file" accept="image/*,video/*" multiple class="hidden" onchange="handleBulkMemoryUpload(event)" />
+          </label>
+        </div>
+        <div id="memoriesGrid" class="mem-grid"></div>
+      </div>
+
+      <div id="memoriesTimelineView" class="hidden">
+        <div id="timelineContainer" class="timeline"></div>
+        <div style="margin-top:12px; text-align:center;">
+          <button type="button" class="btn-sm" style="border-color:rgba(245,208,32,0.6); color:#fde047;" onclick="closeModal('memoriesModal'); requestSecretCodeGate('milestones');">
+            🔒 Edit or Add Milestones
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Memory Lightbox -->
+  <div id="memoryLightbox" class="modal-backdrop" onclick="handleBackdrop(event, 'memoryLightbox')">
+    <div class="neon-panel neon-gold" style="max-width:480px;">
+      <button type="button" class="close-btn" onclick="closeModal('memoryLightbox')">✕</button>
+      <h3 id="lightboxTitle" style="font-size:17px; font-weight:800; color:#f5d020; margin-bottom:4px;">Memory 1 💖</h3>
+      <div id="lightboxMeta" style="font-size:11px; color:rgba(255,255,255,0.68); margin-bottom:10px;"></div>
+      <div style="width:100%; aspect-ratio:4/3; border-radius:10px; overflow:hidden; background:#000; border:1px solid rgba(245,208,32,0.5); display:flex; align-items:center; justify-content:center; margin-bottom:12px;">
+        <img id="lightboxImg" src="" alt="Memory" class="hidden" style="width:100%; height:100%; object-fit:cover;" />
+        <video id="lightboxVideo" controls playsinline class="hidden" style="width:100%; height:100%; object-fit:contain;"></video>
+        <canvas id="lightboxSampleCanvas" class="hidden" width="480" height="360" style="width:100%; height:100%; object-fit:cover;"></canvas>
+      </div>
+      <div class="field-group" style="margin-bottom:8px;">
+        <input id="lightboxTitleInput" type="text" class="field-input" placeholder="Memory title / ርዕስ" />
+      </div>
+      <div class="field-group" style="margin-bottom:10px;">
+        <input id="lightboxCaptionInput" type="text" class="field-input" placeholder="Date or short caption / ቀን ወይም ማብራሪያ" />
+      </div>
+      <div class="row-flex" style="margin-bottom:10px;">
+        <button type="button" class="btn-sm" style="flex:1; background:rgba(245,208,32,0.18); border-color:#f5d020; color:#fde047;" onclick="saveLightboxDetails()">
+          💾 Save Details
+        </button>
+        <button type="button" class="btn-sm" style="background:rgba(239,68,68,0.18); border-color:#ef4444; color:#fca5a5;" onclick="clearLightboxMedia()">
+          ↺ Sample Scene
+        </button>
+      </div>
+      <label style="display:block; width:100%; text-align:center; padding:10px; border-radius:8px; background:#f5d020; color:#000; font-weight:800; font-size:13px; cursor:pointer;">
+        📤 Upload Photo or Video from Device
+        <input id="memoryFileInput" type="file" accept="image/*,video/*" class="hidden" onchange="handleMemoryUpload(event)" />
+      </label>
+    </div>
+  </div>
+
+  <!-- MODAL 3: OUR SONGS -->
+  <div id="songsModal" class="modal-backdrop" onclick="handleBackdrop(event, 'songsModal')">
+    <div class="neon-panel neon-green">
+      <button type="button" class="close-btn" onclick="closeModal('songsModal')">✕</button>
+      <h2 class="modal-title" style="color:#22c55e;">🎵 Our Songs</h2>
+
+      <div class="editor-card" style="border-color:rgba(34,197,94,0.45); background:rgba(6,24,12,0.85); margin-bottom:12px;">
+        <div class="row-flex" style="justify-content:space-between; margin-bottom:6px;">
+          <div id="nowPlayingBanner" style="font-size:12px; font-weight:800; color:#86efac;">
+            🎧 Ready • ዳዊት ፅጌ - ውዴ ውዴ
+          </div>
+          <label class="row-flex" style="gap:5px; font-size:11px; color:#bbf7d0; cursor:pointer;">
+            🔊
+            <input id="audioVolumeSlider" type="range" min="0" max="1" step="0.05" value="0.85" style="width:72px;" oninput="updateAudioVolume(this.value)" />
+          </label>
+        </div>
+        <input id="audioProgressBar" type="range" min="0" max="100" value="0" style="width:100%; accent-color:#22c55e; cursor:pointer;" oninput="seekAudioProgress(this.value)" />
+        <div class="row-flex" style="justify-content:space-between; font-size:10px; color:rgba(255,255,255,0.65); margin-top:3px;">
+          <span id="audioCurrentTime">0:00</span>
+          <span id="audioDurationTime">Harmonic Chime / MP3</span>
+        </div>
+      </div>
+
+      <div id="songsList"></div>
+      <div style="margin-top:10px; text-align:right;">
+        <button type="button" class="btn-sm" style="border-color:rgba(34,197,94,0.5); color:#86efac;" onclick="closeModal('songsModal'); requestSecretCodeGate('songs');">
+          🔒 Add / Edit Songs &amp; Artists
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: VOWS & SURPRISE REVEAL (የምስጢር ቃል) -->
+  <div id="giftModal" class="modal-backdrop" onclick="handleBackdrop(event, 'giftModal')">
+    <div class="neon-panel neon-pink">
+      <button type="button" class="close-btn" onclick="closeModal('giftModal')">✕</button>
+      <h2 class="modal-title" style="color:#f472b6;">🎁 የምስጢር ቃል • Vows &amp; Surprise</h2>
+
+      <div class="gift-stage">
+        <div id="giftBox3D" class="gift-box-3d" onclick="revealGiftSurprise()">🎁</div>
+        <button id="revealSurpriseBtn" type="button" class="start-btn" style="max-width:320px; margin:0 auto;" onclick="revealGiftSurprise()">
+          ✨ Reveal Surprise • ምስጢር ቃል ክፈት
+        </button>
+
+        <div id="giftSurpriseContent" class="hidden">
+          <div class="surprise-media-frame">
+            <img id="giftSurpriseImg" src="" alt="Special Anniversary Keepsake" class="hidden" style="width:100%; height:220px; object-fit:cover;" />
+            <video id="giftSurpriseVideo" controls playsinline loop class="hidden" style="width:100%; height:220px; object-fit:contain;"></video>
+            <div id="giftSurprisePlaceholder" style="padding:20px; color:#fde047; font-size:13px;">
+              💖 Special Anniversary Keepsake • የፍቅር ልዩ ስጦታ<br/>
+              <span style="font-size:11px; color:rgba(255,255,255,0.65);">Upload a special photo or video below or enjoy our vow!</span>
+            </div>
+          </div>
+
+          <label class="btn-sm" style="display:inline-block; margin-bottom:6px; cursor:pointer; background:rgba(245,208,32,0.18); border-color:rgba(245,208,32,0.6); color:#fde047;">
+            📷 Change Gift Photo / Video
+            <input type="file" accept="image/*,video/*" class="hidden" onchange="handleGiftMediaUpload(event)" />
+          </label>
+
+          <div class="vow-card">
+            <div style="font-weight:800; color:#f9a8d4; margin-bottom:6px;">💍 የጋብቻ / ዓመታዊ ቃል ኪዳን (Anniversary Vow)</div>
+            <div id="giftVowText" style="white-space:pre-line;"></div>
+          </div>
+
+          <div id="giftCelebrationBanner" class="celebration-banner"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: SECRET CODE STUDIO -->
+  <div id="customizeModal" class="modal-backdrop" onclick="handleBackdrop(event, 'customizeModal')">
+    <div class="neon-panel neon-cyan" style="max-width:700px;">
+      <button type="button" class="close-btn" onclick="closeModal('customizeModal')">✕</button>
+      <h2 class="modal-title" style="color:#38bdf8;">⚙️ Secret Studio • ሁሉንም አስተካክል</h2>
+
+      <div class="custom-tabs">
+        <button type="button" class="custom-tab active" data-ctab="start" onclick="switchCustomizeTab('start')">1. Start &amp; Date</button>
+        <button type="button" class="custom-tab" data-ctab="couple" onclick="switchCustomizeTab('couple')">2. Kissing Couple</button>
+        <button type="button" class="custom-tab" data-ctab="message" onclick="switchCustomizeTab('message')">3. Love Letter</button>
+        <button type="button" class="custom-tab" data-ctab="milestones" onclick="switchCustomizeTab('milestones')">4. Timeline</button>
+        <button type="button" class="custom-tab" data-ctab="memories" onclick="switchCustomizeTab('memories')">5. 8 Memories</button>
+        <button type="button" class="custom-tab" data-ctab="songs" onclick="switchCustomizeTab('songs')">6. Songs</button>
+        <button type="button" class="custom-tab" data-ctab="vows" onclick="switchCustomizeTab('vows')">7. Vows &amp; Gift</button>
+        <button type="button" class="custom-tab" data-ctab="backup" onclick="switchCustomizeTab('backup')">8. Backup</button>
+      </div>
+
+      <!-- Tab 1 -->
+      <div id="ctab-start" class="ctab-panel">
+        <div class="field-group">
+          <label class="field-label">Start Screen Title (ዋና ርዕስ)</label>
+          <input id="cfgStartTitle" type="text" class="field-input" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Start Screen Subtitle (ንዑስ ርዕስ)</label>
+          <input id="cfgStartSub" type="text" class="field-input" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Anniversary Start Date (አብረን የጀመርንበት ቀን — YYYY-MM-DD)</label>
+          <input id="cfgAnniversaryDate" type="date" class="field-input" />
+        </div>
+        <button type="button" class="btn-sm" style="background:#38bdf8; color:#020617; border-color:#38bdf8;" onclick="saveStartConfig()">
+          Save Start &amp; Counter • አስቀምጥ
+        </button>
+      </div>
+
+      <!-- Tab 2 -->
+      <div id="ctab-couple" class="ctab-panel hidden">
+        <div class="editor-card">
+          <div style="font-weight:800; color:#f9a8d4; margin-bottom:6px;">💑 የመሀሉ የጥንዶች ቅርፅ (Lifelike Kissing Couple)</div>
+          <p style="font-size:12px; color:rgba(255,255,255,0.75); margin-bottom:10px;">
+            Defaults to a warm, lifelike 3D-shaded kissing couple with natural skin tones, soft rim lighting, flowing gown &amp; tailored suit, gentle embrace, and subtle breathing/sway motion—or upload your own couple photo.
+          </p>
+          <div class="row-flex">
+            <label class="btn-sm" style="cursor:pointer; background:rgba(236,72,153,0.2); border-color:#f472b6; color:#fbcfe8;">
+              📷 Upload Custom Couple Photo
+              <input type="file" accept="image/*" class="hidden" onchange="handleCustomCouplePhoto(event)" />
+            </label>
+            <button type="button" class="btn-sm" style="background:rgba(255,255,255,0.12);" onclick="resetCoupleSculpture()">
+              💑 Reset to 3D Kissing Couple
+            </button>
+          </div>
+          <div id="coupleModeStatus" style="margin-top:8px; font-size:11px; color:#86efac;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3 -->
+      <div id="ctab-message" class="ctab-panel hidden">
+        <div class="field-group">
+          <label class="field-label">Love Letter / Message Text (የፍቅር ደብዳቤ)</label>
+          <textarea id="cfgMessageText" class="field-textarea" style="min-height:180px;"></textarea>
+        </div>
+        <button type="button" class="btn-sm" style="background:#ff3b1f; color:#fff; border-color:#ff3b1f;" onclick="saveMessageFromStudio()">
+          Save Love Letter • ደብዳቤ አስቀምጥ
+        </button>
+      </div>
+
+      <!-- Tab 4 -->
+      <div id="ctab-milestones" class="ctab-panel hidden">
+        <div id="milestoneEditorList"></div>
+        <button type="button" class="btn-sm" style="background:rgba(245,208,32,0.2); border-color:#f5d020; color:#fde047;" onclick="addMilestoneItem()">
+          ➕ Add Milestone • አዲስ ታሪክ ጨምር
+        </button>
+        <button type="button" class="btn-sm" style="background:#f5d020; color:#000; border-color:#f5d020; margin-left:6px;" onclick="saveMilestonesConfig()">
+          Save Timeline • አስቀምጥ
+        </button>
+      </div>
+
+      <!-- Tab 5 -->
+      <div id="ctab-memories" class="ctab-panel hidden">
+        <div style="margin-bottom:10px;">
+          <label class="btn-sm" style="display:inline-block; cursor:pointer; background:#f5d020; color:#000; border-color:#f5d020; font-weight:800;">
+            📸 ሁሉንም ፎቶ በአንዴ አስገባ (Upload All Photos at Once)
+            <input type="file" accept="image/*,video/*" multiple class="hidden" onchange="handleBulkMemoryUpload(event)" />
+          </label>
+        </div>
+        <div id="memoriesEditorList"></div>
+        <button type="button" class="btn-sm" style="background:#f5d020; color:#000; border-color:#f5d020;" onclick="saveMemoriesCaptions()">
+          Save Memory Titles • ስሞችን አስቀምጥ
+        </button>
+      </div>
+
+      <!-- Tab 6 -->
+      <div id="ctab-songs" class="ctab-panel hidden">
+        <div id="songsEditorList"></div>
+        <button type="button" class="btn-sm" style="background:rgba(34,197,94,0.2); border-color:#22c55e; color:#86efac;" onclick="addSongItem()">
+          ➕ Add Song • አዲስ ዘፈን ጨምር
+        </button>
+        <button type="button" class="btn-sm" style="background:#22c55e; color:#000; border-color:#22c55e; margin-left:6px;" onclick="saveSongsConfig()">
+          Save Songs • አስቀምጥ
+        </button>
+      </div>
+
+      <!-- Tab 7 -->
+      <div id="ctab-vows" class="ctab-panel hidden">
+        <div class="field-group">
+          <label class="field-label">Anniversary Vow / Secret Promise (የምስጢር ቃል / ቃል ኪዳን)</label>
+          <textarea id="cfgVowText" class="field-textarea"></textarea>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Celebration Banner Message (የበዓል መልዕክት)</label>
+          <input id="cfgCelebrationText" type="text" class="field-input" />
+        </div>
+        <button type="button" class="btn-sm" style="background:#ec4899; color:#fff; border-color:#ec4899;" onclick="saveVowsConfig()">
+          Save Vows &amp; Celebration • አስቀምጥ
+        </button>
+      </div>
+
+      <!-- Tab 8 -->
+      <div id="ctab-backup" class="ctab-panel hidden">
+        <div class="editor-card">
+          <div style="font-weight:700; margin-bottom:8px; color:#7dd3fc;">Export / Import JSON Settings</div>
+          <div class="row-flex">
+            <button type="button" class="btn-sm" onclick="exportSettingsJson()">⬇ Export JSON</button>
+            <label class="btn-sm" style="cursor:pointer;">
+              ⬆ Import JSON
+              <input type="file" accept=".json,application/json" class="hidden" onchange="importSettingsJson(event)" />
+            </label>
+            <button type="button" class="btn-sm" style="background:rgba(239,68,68,0.2); border-color:#ef4444; color:#fca5a5;" onclick="resetAllDefaults()">
+              ↺ Reset Default
+            </button>
+          </div>
+          <textarea id="backupJsonArea" class="field-textarea" style="margin-top:10px; min-height:120px; font-size:11px;" placeholder="JSON backup appears here when exported or can be pasted to import..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & SAFE PERSISTENCE
+    // =========================================================================
+    const DEFAULT_MESSAGE = `የኔ ውድ ፍቅሬ፣
+
+ዛሬ የልደትህ ቀን ነው።
+ሁልጊዜ እንደምወድህ አመኛለሁ።
+ህልሜም ሆነ ህይወቴ አንተ ነህ።
+በዚህች ዕለት ሁሉን ቻይ አምላክ ይባርክህ።
+
+እንደ ልጅ ቀን ደስ ይበልህ።
+ደስታህ የኔም ደስታ ነው።
+ሁሌም ፈገግ እያልክ ኑር።
+
+እወድሃለሁ፣
+መቼም በፍቅር አብረን እንኑር።
+
+ለዘላለም የኔ ነህ።
+💖`;
+
+    const DEFAULT_VOW = `በደስታም በፈተናም፣ በብርሃንም በጨለማም ሁሌም ከጎንህ እቆማለሁ።
+ልቤ፣ ፈገግታዬ እና ቃሌ ለዘላለም ያንተ ናቸው።
+Forever & Always — በፍቅር አብረን እንቀጥላለን! 💖✨`;
+
+    const DEFAULT_CELEBRATION = '🎉 Happy Anniversary! • እንኳን ለፍቅር በዓላችን አደረሰን! ✨💖🌹';
+
+    const DEFAULT_MILESTONES = [
+      { date: 'Feb 14, 2023 • የመጀመሪያ ትውውቅ', title: 'First Met ✨', desc: 'ለመጀመሪያ ጊዜ የተገናኘንበትና ልቤ በፍቅር የተመታበት የማይረሳ ቀን።' },
+      { date: 'Aug 20, 2023 • የመጀመሪያ ጉዞ', title: 'First Trip 🚗💖', desc: 'አብረን ያሳለፍነው አስደሳች ጉዞ፣ ሳቅ እና ቆንጆ ትዝታዎች።' },
+      { date: 'Jan 07, 2024 • ምርጥ ትዝታ', title: 'Favorite Memory 📸', desc: 'ሁሌም ሳስበው ፈገግ የሚያሰኘኝ የፍቅራችን ልዩ ምሽት።' },
+      { date: 'Today • ዛሬ', title: 'Forever Together 💍', desc: 'ዛሬም እንደ ትናንቱ፣ ከትናንቱ በበለጠ እወድሃለሁ። ለዘላለም አብረን!' }
+    ];
+
+    const DEFAULT_SONGS = [
+      { id: 0, icon: '🎵', title: 'ቴዎድሮስ ታደሰ - በጉዴ እወጣና', artist: 'Teddy Afro', audioUrl: '', notes: [261.63, 293.66, 329.63, 392.0, 329.63, 293.66] },
+      { id: 1, icon: '🎶', title: 'ዳዊት ፅጌ - ውዴ ውዴ', artist: 'Dawit Tsige', audioUrl: '', notes: [329.63, 349.23, 392.0, 440.0, 392.0, 349.23] },
+      { id: 2, icon: '🎹', title: 'ሚካኤል በላይነህ - የፍቅር ምርጫዬ', artist: 'Michael Belayneh', audioUrl: '', notes: [293.66, 329.63, 392.0, 493.88, 440.0, 392.0] }
+    ];
+
+    let secretStudioCode = '2026';
+    let studioUnlocked = false;
+    let pendingStudioTab = 'start';
+    let startTitleText = 'POV:- በስራ ማህል DIGITAL GIFT ሲላክልሽ';
+    let startSubText = 'የፍቅር ስጦታ 💖';
+    let anniversaryDateStr = '2023-02-14';
+    let messageText = DEFAULT_MESSAGE;
+    let vowText = DEFAULT_VOW;
+    let celebrationText = DEFAULT_CELEBRATION;
+    let milestones = JSON.parse(JSON.stringify(DEFAULT_MILESTONES));
+    let customCouplePhotoSrc = '';
+    let giftMediaSrc = '';
+    let giftMediaType = 'none';
+
+    const SAMPLE_SCENE_THEMES = [
+      { top: '#1e1b4b', mid: '#701a75', bot: '#fb7185', accent: '#fde047', tag: 'Golden Sunset Embrace' },
+      { top: '#0f172a', mid: '#1e3a8a', bot: '#38bdf8', accent: '#f9a8d4', tag: 'Starlight Promise' },
+      { top: '#270b1e', mid: '#831843', bot: '#f43f5e', accent: '#fef08a', tag: 'Velvet Rose Moment' },
+      { top: '#052e16', mid: '#14532d', bot: '#4ade80', accent: '#fde047', tag: 'Emerald Garden Walk' }
+    ];
+
+    const memories = Array.from({ length: 8 }, (_, i) => ({
+      id: i + 1,
+      label: `Memory ${i + 1} 💖`,
+      caption: SAMPLE_SCENE_THEMES[i % SAMPLE_SCENE_THEMES.length].tag,
+      type: 'none',
+      src: ''
+    }));
+
+    let songs = JSON.parse(JSON.stringify(DEFAULT_SONGS));
+
+    function showToast(msg = '✓ Saved • ተቀምጧል') {
+      const el = document.getElementById('saveToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function persistMetaState() {
+      try {
+        localStorage.setItem('gift3d_meta_v4', JSON.stringify({
+          secretStudioCode,
+          startTitleText,
+          startSubText,
+          anniversaryDateStr,
+          messageText,
+          vowText,
+          celebrationText,
+          milestones,
+          memoryItems: memories.map((m) => ({ label: m.label, caption: m.caption })),
+          songTitles: songs.map((s) => ({ id: s.id, icon: s.icon, title: s.title, artist: s.artist || '', notes: s.notes }))
+        }));
+      } catch (e) {}
+    }
+
+    function loadPersistedState() {
+      try {
+        const raw = localStorage.getItem('gift3d_meta_v4') || localStorage.getItem('gift3d_meta_v3');
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d.secretStudioCode) secretStudioCode = String(d.secretStudioCode);
+          if (d.startTitleText) startTitleText = d.startTitleText;
+          if (d.startSubText) startSubText = d.startSubText;
+          if (d.anniversaryDateStr) anniversaryDateStr = d.anniversaryDateStr;
+          if (d.messageText) messageText = d.messageText;
+          if (d.vowText) vowText = d.vowText;
+          if (d.celebrationText) celebrationText = d.celebrationText;
+          if (Array.isArray(d.milestones) && d.milestones.length) milestones = d.milestones;
+          if (Array.isArray(d.memoryItems)) {
+            d.memoryItems.forEach((item, idx) => {
+              if (memories[idx] && item) {
+                if (item.label) memories[idx].label = item.label;
+                if (item.caption !== undefined) memories[idx].caption = item.caption;
+              }
+            });
+          }
+          if (Array.isArray(d.songTitles) && d.songTitles.length) {
+            songs = d.songTitles.map((st, idx) => ({
+              id: st.id ?? idx,
+              icon: st.icon || '🎵',
+              title: st.title || `Song ${idx + 1}`,
+              artist: st.artist || '',
+              audioUrl: songs[idx] ? songs[idx].audioUrl || '' : '',
+              notes: Array.isArray(st.notes) && st.notes.length ? st.notes : [261.63, 329.63, 392.0, 440.0]
+            }));
+          }
+        }
+
+        memories.forEach((m, i) => {
+          const savedMedia = localStorage.getItem(`gift3d_mem_${i + 1}`);
+          if (savedMedia) {
+            m.src = savedMedia;
+            m.type = savedMedia.startsWith('data:video') ? 'video' : 'image';
+          }
+        });
+
+        const savedGift = localStorage.getItem('gift3d_surprise_media') || localStorage.getItem('gift3d_surprise_photo') || '';
+        if (savedGift) {
+          giftMediaSrc = savedGift;
+          giftMediaType = savedGift.startsWith('data:video') ? 'video' : 'image';
+        }
+        customCouplePhotoSrc = localStorage.getItem('gift3d_couple_photo') || '';
+      } catch (e) {}
+    }
+
+    let activeSongIndex = 1;
+    let isPlaying = false;
+    let activeLightboxIndex = 0;
+    let giftSurpriseRevealed = false;
+    let customCoupleImgObj = null;
+
+    function syncCustomCoupleImage() {
+      if (!customCouplePhotoSrc) {
+        customCoupleImgObj = null;
+        return;
+      }
+      try {
+        const img = new Image();
+        img.onload = () => { customCoupleImgObj = img; };
+        img.onerror = () => { customCoupleImgObj = null; };
+        img.src = customCouplePhotoSrc;
+      } catch (e) {
+        customCoupleImgObj = null;
+      }
+    }
+
+    loadPersistedState();
+    syncCustomCoupleImage();
+
+    let audioCtx = null;
+    let synthInterval = null;
+    let synthElapsed = 0;
+    const htmlAudio = new Audio();
+    htmlAudio.volume = 0.85;
+    htmlAudio.addEventListener('ended', () => {
+      isPlaying = false;
+      renderSongsModal();
+    });
+    htmlAudio.addEventListener('timeupdate', () => {
+      syncAudioProgressUi();
+    });
+
+    // =========================================================================
+    // 2. PURE HTML5 3D ENGINE (360° YAW / PITCH / ZOOM)
+    // =========================================================================
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = window.innerWidth || 390;
+    let H = window.innerHeight || 844;
+    let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeCanvas() {
+      W = Math.max(240, window.innerWidth || 390);
+      H = Math.max(240, window.innerHeight || 844);
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const cam = {
+      yaw: 0.25,
+      pitch: 0.22,
+      dist: 10.5,
+      autoRotate: true
+    };
+    const DEFAULT_CAM = { yaw: 0.25, pitch: 0.22, dist: 10.5 };
+
+    const stars = Array.from({ length: 130 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.82,
+      r: Math.random() * 1.4 + 0.4,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    const boards = [
+      { type: 'message', angle: 0, color: '#ff3b1f', glow: 'rgba(255,59,31,0.34)', title: '💌 A Message For You', poly: [] },
+      { type: 'memories', angle: (Math.PI * 2) / 3, color: '#f5d020', glow: 'rgba(245,208,32,0.32)', title: '📷 Our Memories', poly: [] },
+      { type: 'songs', angle: (Math.PI * 4) / 3, color: '#22c55e', glow: 'rgba(34,197,94,0.32)', title: '🎵 Our Songs', poly: [] }
+    ];
+
+    function project(x, y, z) {
+      const cosY = Math.cos(cam.yaw);
+      const sinY = Math.sin(cam.yaw);
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+
+      const cosP = Math.cos(cam.pitch);
+      const sinP = Math.sin(cam.pitch);
+      const y2 = y * cosP - z1 * sinP;
+      const z2 = y * sinP + z1 * cosP + cam.dist;
+
+      if (z2 <= 0.5) return null;
+      const fov = Math.min(W, H) * 0.92;
+      const scale = fov / z2;
+      return {
+        sx: W / 2 + x1 * scale,
+        sy: H / 2 + 45 - y2 * scale,
+        scale,
+        depth: z2
+      };
+    }
+
+    function drawFloorGlow(x, z, color) {
+      const p = project(x, -0.2, z);
+      if (!p) return;
+      const r = Math.max(8, 1.9 * p.scale);
+      const grad = ctx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, r, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lifelike 3D-shaded romantic kissing couple sprite
+    const coupleCutoutCanvas = (() => {
+      const c = document.createElement('canvas');
+      c.width = 760;
+      c.height = 1000;
+      const g = c.getContext('2d');
+
+      const skinGrad = (x0, y0, x1, y1) => {
+        const sg = g.createLinearGradient(x0, y0, x1, y1);
+        sg.addColorStop(0, '#f7d3be');
+        sg.addColorStop(0.55, '#dfa88a');
+        sg.addColorStop(1, '#a96f53');
+        return sg;
+      };
+
+      const suitGrad = (x0, y0, x1, y1) => {
+        const jg = g.createLinearGradient(x0, y0, x1, y1);
+        jg.addColorStop(0, '#334155');
+        jg.addColorStop(0.55, '#1e293b');
+        jg.addColorStop(1, '#0f172a');
+        return jg;
+      };
+
+      const gownGrad = (x0, y0, x1, y1) => {
+        const dg = g.createLinearGradient(x0, y0, x1, y1);
+        dg.addColorStop(0, '#fff1f5');
+        dg.addColorStop(0.5, '#fbcfe8');
+        dg.addColorStop(1, '#be185d');
+        return dg;
+      };
+
+      const hairDarkGrad = (x0, y0, x1, y1) => {
+        const hg = g.createLinearGradient(x0, y0, x1, y1);
+        hg.addColorStop(0, '#4a2c1d');
+        hg.addColorStop(0.55, '#27150e');
+        hg.addColorStop(1, '#120906');
+        return hg;
+      };
+
+      g.save();
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+
+      g.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      g.beginPath();
+      g.ellipse(380, 920, 175, 24, 0, 0, Math.PI * 2);
+      g.fill();
+
+      // Groom stepping leg & shoe
+      g.fillStyle = suitGrad(175, 560, 265, 870);
+      g.beginPath();
+      g.moveTo(265, 565);
+      g.lineTo(318, 572);
+      g.lineTo(222, 858);
+      g.lineTo(168, 846);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#111827';
+      g.beginPath();
+      g.moveTo(170, 842);
+      g.quadraticCurveTo(122, 852, 118, 874);
+      g.quadraticCurveTo(155, 885, 212, 872);
+      g.lineTo(224, 854);
+      g.closePath();
+      g.fill();
+
+      // Groom front leg & shoe
+      g.fillStyle = suitGrad(272, 560, 362, 895);
+      g.beginPath();
+      g.moveTo(286, 560);
+      g.lineTo(356, 560);
+      g.lineTo(348, 888);
+      g.lineTo(284, 888);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#0f172a';
+      g.beginPath();
+      g.moveTo(284, 882);
+      g.lineTo(350, 882);
+      g.quadraticCurveTo(418, 888, 424, 910);
+      g.quadraticCurveTo(365, 920, 282, 914);
+      g.closePath();
+      g.fill();
+
+      // Groom suit jacket, shirt & tie
+      g.fillStyle = suitGrad(242, 265, 405, 585);
+      g.beginPath();
+      g.moveTo(272, 268);
+      g.quadraticCurveTo(342, 248, 396, 280);
+      g.quadraticCurveTo(412, 415, 378, 578);
+      g.lineTo(258, 578);
+      g.quadraticCurveTo(238, 420, 272, 268);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#f8fafc';
+      g.beginPath();
+      g.moveTo(318, 272);
+      g.lineTo(366, 274);
+      g.lineTo(344, 395);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#e11d48';
+      g.beginPath();
+      g.moveTo(338, 282);
+      g.lineTo(348, 282);
+      g.lineTo(352, 378);
+      g.lineTo(343, 396);
+      g.lineTo(334, 378);
+      g.closePath();
+      g.fill();
+
+      // Groom head & expression
+      g.fillStyle = skinGrad(295, 138, 415, 278);
+      g.beginPath();
+      g.moveTo(312, 272);
+      g.lineTo(318, 226);
+      g.quadraticCurveTo(294, 212, 298, 182);
+      g.quadraticCurveTo(306, 136, 358, 136);
+      g.quadraticCurveTo(410, 140, 414, 184);
+      g.quadraticCurveTo(414, 214, 386, 228);
+      g.lineTo(372, 272);
+      g.closePath();
+      g.fill();
+
+      g.strokeStyle = '#3f2318';
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(364, 182);
+      g.quadraticCurveTo(374, 186, 384, 181);
+      g.stroke();
+
+      g.strokeStyle = '#9f4a3c';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(388, 206);
+      g.quadraticCurveTo(398, 204, 406, 208);
+      g.stroke();
+
+      g.fillStyle = hairDarkGrad(296, 128, 420, 192);
+      g.beginPath();
+      g.moveTo(298, 178);
+      g.quadraticCurveTo(306, 128, 362, 130);
+      g.quadraticCurveTo(412, 134, 418, 172);
+      g.quadraticCurveTo(382, 158, 348, 164);
+      g.quadraticCurveTo(316, 168, 298, 178);
+      g.closePath();
+      g.fill();
+
+      // Bride back leg & heel
+      g.fillStyle = skinGrad(445, 585, 565, 885);
+      g.beginPath();
+      g.moveTo(468, 585);
+      g.lineTo(514, 585);
+      g.lineTo(562, 855);
+      g.lineTo(530, 862);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#be185d';
+      g.beginPath();
+      g.moveTo(528, 852);
+      g.lineTo(562, 850);
+      g.quadraticCurveTo(596, 855, 600, 875);
+      g.lineTo(588, 902);
+      g.lineTo(576, 902);
+      g.lineTo(580, 872);
+      g.lineTo(530, 870);
+      g.closePath();
+      g.fill();
+
+      // Bride front leg & heel
+      g.fillStyle = skinGrad(395, 590, 498, 880);
+      g.beginPath();
+      g.moveTo(410, 590);
+      g.lineTo(458, 590);
+      g.lineTo(490, 850);
+      g.lineTo(456, 854);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#db2777';
+      g.beginPath();
+      g.moveTo(454, 846);
+      g.lineTo(490, 844);
+      g.quadraticCurveTo(522, 848, 526, 868);
+      g.lineTo(516, 896);
+      g.lineTo(504, 896);
+      g.lineTo(508, 866);
+      g.lineTo(456, 864);
+      g.closePath();
+      g.fill();
+
+      // Bride draped evening gown skirt
+      g.fillStyle = gownGrad(365, 435, 635, 690);
+      g.beginPath();
+      g.moveTo(382, 442);
+      g.lineTo(482, 442);
+      g.quadraticCurveTo(542, 540, 628, 632);
+      g.quadraticCurveTo(535, 682, 376, 680);
+      g.quadraticCurveTo(370, 560, 382, 442);
+      g.closePath();
+      g.fill();
+
+      g.strokeStyle = 'rgba(190, 24, 93, 0.22)';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(422, 452);
+      g.quadraticCurveTo(445, 565, 432, 674);
+      g.moveTo(455, 452);
+      g.quadraticCurveTo(505, 558, 524, 666);
+      g.stroke();
+
+      // Bride bodice
+      g.fillStyle = gownGrad(382, 282, 495, 448);
+      g.beginPath();
+      g.moveTo(395, 288);
+      g.quadraticCurveTo(445, 278, 490, 302);
+      g.lineTo(482, 446);
+      g.lineTo(382, 446);
+      g.closePath();
+      g.fill();
+
+      // Bride head & kiss expression
+      g.fillStyle = skinGrad(382, 158, 508, 292);
+      g.beginPath();
+      g.moveTo(404, 282);
+      g.lineTo(410, 244);
+      g.quadraticCurveTo(382, 224, 388, 196);
+      g.quadraticCurveTo(398, 160, 448, 160);
+      g.quadraticCurveTo(504, 162, 508, 216);
+      g.quadraticCurveTo(510, 256, 478, 282);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = 'rgba(244, 114, 182, 0.28)';
+      g.beginPath();
+      g.ellipse(422, 212, 13, 8, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = '#3f2318';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(404, 192);
+      g.quadraticCurveTo(414, 196, 424, 191);
+      g.stroke();
+
+      g.strokeStyle = '#be123c';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(392, 210);
+      g.quadraticCurveTo(400, 208, 408, 212);
+      g.stroke();
+
+      // Bride flowing hair & rose accent
+      g.fillStyle = hairDarkGrad(468, 166, 568, 415);
+      g.beginPath();
+      g.moveTo(482, 168);
+      g.quadraticCurveTo(548, 195, 558, 295);
+      g.quadraticCurveTo(552, 378, 502, 418);
+      g.quadraticCurveTo(492, 345, 484, 245);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#e11d48';
+      g.beginPath();
+      g.arc(504, 286, 16, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fb7185';
+      g.beginPath();
+      g.arc(501, 283, 7, 0, Math.PI * 2);
+      g.fill();
+
+      // Embracing arms & rim highlight
+      g.fillStyle = suitGrad(278, 322, 438, 538);
+      g.beginPath();
+      g.moveTo(286, 320);
+      g.lineTo(338, 334);
+      g.lineTo(328, 495);
+      g.quadraticCurveTo(382, 510, 432, 498);
+      g.lineTo(432, 534);
+      g.quadraticCurveTo(365, 546, 290, 524);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = skinGrad(382, 496, 436, 536);
+      g.beginPath();
+      g.ellipse(412, 516, 24, 15, -0.15, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = skinGrad(346, 308, 464, 468);
+      g.beginPath();
+      g.moveTo(444, 442);
+      g.quadraticCurveTo(402, 390, 356, 344);
+      g.lineTo(376, 322);
+      g.quadraticCurveTo(424, 368, 468, 424);
+      g.closePath();
+      g.fill();
+
+      g.strokeStyle = 'rgba(255, 240, 245, 0.35)';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(304, 172);
+      g.quadraticCurveTo(312, 134, 360, 134);
+      g.lineTo(274, 272);
+      g.lineTo(262, 574);
+      g.stroke();
+
+      g.restore();
+      return c;
+    })();
+
+    function drawCoupleCenterpiece(t) {
+      const p = project(0, 1.38, 0);
+      if (!p) return;
+
+      const s = p.scale * 2.15;
+      const sway = Math.sin(t * 1.45) * 0.018 * s;
+      const breathe = 1 + Math.sin(t * 2.1) * 0.012;
+      const tiltX = Math.sin(cam.yaw) * 0.045;
+      const tiltY = Math.cos(cam.pitch) * 0.025;
+
+      ctx.save();
+      ctx.translate(p.sx + tiltX * s * 0.4 + sway, p.sy + tiltY * s * 0.35);
+      ctx.scale(breathe, breathe);
+
+      const auraR = Math.max(24, 1.15 * s);
+      const aura = ctx.createRadialGradient(0, 0, auraR * 0.1, 0, 0, auraR);
+      aura.addColorStop(0, 'rgba(255, 245, 235, 0.16)');
+      aura.addColorStop(0.65, 'rgba(255, 110, 165, 0.07)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawW = 1.62 * s;
+      const drawH = 2.16 * s;
+
+      if (customCoupleImgObj) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-drawW * 0.42, -drawH * 0.46, drawW * 0.84, drawH * 0.88, 22);
+        ctx.clip();
+        ctx.drawImage(customCoupleImgObj, -drawW * 0.42, -drawH * 0.46, drawW * 0.84, drawH * 0.88);
+        ctx.restore();
+      } else {
+        ctx.drawImage(coupleCutoutCanvas, -drawW * 0.5, -drawH * 0.52, drawW, drawH);
+      }
+
+      // Glowing Pink 3D Heart floating between them
+      const bob = Math.sin(t * 2.8) * 0.028 * s;
+      const hx = -0.04 * s;
+      const hy = 0.36 * s + bob;
+      const hs = Math.max(4, 0.115 * s);
+
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.shadowColor = '#ff2a78';
+      ctx.shadowBlur = Math.max(10, 0.08 * s);
+
+      const heartGrad = ctx.createLinearGradient(-hs, -hs, hs, hs * 1.4);
+      heartGrad.addColorStop(0, '#ff85b3');
+      heartGrad.addColorStop(0.5, '#ff3b82');
+      heartGrad.addColorStop(1, '#c91456');
+      ctx.fillStyle = heartGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(0, hs * 0.32);
+      ctx.bezierCurveTo(0, -hs * 0.15, -hs * 1.05, -hs * 0.15, -hs * 1.05, hs * 0.45);
+      ctx.bezierCurveTo(-hs * 1.05, hs * 0.95, -hs * 0.25, hs * 1.25, 0, hs * 1.55);
+      ctx.bezierCurveTo(hs * 0.25, hs * 1.25, hs * 1.05, hs * 0.95, hs * 1.05, hs * 0.45);
+      ctx.bezierCurveTo(hs * 1.05, -hs * 0.15, 0, -hs * 0.15, 0, hs * 0.32);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-hs * 0.45, hs * 0.32, hs * 0.22, hs * 0.11, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawBoard(board) {
+      const R = 3.6;
+      const bx = Math.sin(board.angle) * R;
+      const bz = Math.cos(board.angle) * R;
+
+      const nx = Math.cos(board.angle);
+      const nz = -Math.sin(board.angle);
+      const halfW = 1.25;
+      const botY = 0.75;
+      const topY = 2.45;
+
+      const pBase = project(bx, -0.15, bz);
+      const pPoleTop = project(bx, botY, bz);
+      const tl = project(bx - nx * halfW, topY, bz - nz * halfW);
+      const tr = project(bx + nx * halfW, topY, bz + nz * halfW);
+      const br = project(bx + nx * halfW, botY, bz + nz * halfW);
+      const bl = project(bx - nx * halfW, botY, bz - nz * halfW);
+
+      if (!tl || !tr || !br || !bl || !pBase || !pPoleTop) {
+        board.poly = [];
+        return;
+      }
+
+      board.poly = [tl, tr, br, bl];
+
+      ctx.strokeStyle = '#262938';
+      ctx.lineWidth = Math.max(2, 0.06 * pBase.scale);
+      ctx.beginPath();
+      ctx.moveTo(pBase.sx, pBase.sy);
+      ctx.lineTo(pPoleTop.sx, pPoleTop.sy);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tl.sx, tl.sy);
+      ctx.lineTo(tr.sx, tr.sy);
+      ctx.lineTo(br.sx, br.sy);
+      ctx.lineTo(bl.sx, bl.sy);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(6, 8, 16, 0.92)';
+      ctx.fill();
+
+      ctx.shadowColor = board.color;
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = board.color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      const cx = (tl.sx + tr.sx + br.sx + bl.sx) / 4;
+      const cy = (tl.sy + tr.sy + br.sy + bl.sy) / 4;
+      const widthPx = Math.hypot(tr.sx - tl.sx, tr.sy - tl.sy);
+      if (widthPx > 36) {
+        const dynamicTitle = board.type === 'songs' && songs[activeSongIndex]
+          ? `🎵 ${songs[activeSongIndex].title}`
+          : board.title;
+        ctx.save();
+        ctx.fillStyle = board.color;
+        ctx.font = `bold ${Math.max(10, Math.min(17, widthPx * 0.105))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(dynamicTitle, cx, cy - 6, widthPx * 0.88);
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.font = `${Math.max(9, Math.min(13, widthPx * 0.08))}px sans-serif`;
+        ctx.fillText('Tap to Open', cx, cy + 14);
+        ctx.restore();
+      }
+    }
+
+    function renderLoop() {
+      try {
+        const t = Date.now() * 0.001;
+        if (cam.autoRotate) cam.yaw += 0.0035;
+
+        ctx.fillStyle = '#03040c';
+        ctx.fillRect(0, 0, W, H);
+
+        stars.forEach((st) => {
+          const alpha = 0.35 + 0.55 * Math.sin(t * 1.8 + st.phase);
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        boards.forEach((b) => {
+          const R = 3.6;
+          drawFloorGlow(Math.sin(b.angle) * R, Math.cos(b.angle) * R, b.glow);
+        });
+
+        const items = [
+          { kind: 'couple', depth: (project(0, 0.9, 0) || { depth: 99 }).depth }
+        ];
+        boards.forEach((b) => {
+          const R = 3.6;
+          const p = project(Math.sin(b.angle) * R, 1.5, Math.cos(b.angle) * R);
+          items.push({ kind: 'board', board: b, depth: p ? p.depth : 99 });
+        });
+        items.sort((a, b) => b.depth - a.depth);
+
+        items.forEach((item) => {
+          if (item.kind === 'couple') drawCoupleCenterpiece(t);
+          else drawBoard(item.board);
+        });
+      } catch (e) {}
+      requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // 3. POINTER / TOUCH CONTROLS & HIT-TESTING
+    // =========================================================================
+    let isDragging = false;
+    let lastX = 0, lastY = 0;
+    let downX = 0, downY = 0;
+    let pinchDist = 0;
+
+    function pointInPoly(px, py, poly) {
+      if (!poly || poly.length < 3) return false;
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].sx, yi = poly[i].sy;
+        const xj = poly[j].sx, yj = poly[j].sy;
+        const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 0.00001) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastX = downX = e.clientX;
+      lastY = downY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      cam.yaw -= dx * 0.007;
+      cam.pitch = Math.max(-0.45, Math.min(1.15, cam.pitch + dy * 0.006));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (moved < 8) {
+        for (let i = boards.length - 1; i >= 0; i--) {
+          if (pointInPoly(e.clientX, e.clientY, boards[i].poly)) {
+            openBoardModal(boards[i].type);
+            break;
+          }
+        }
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      cam.dist = Math.max(4.5, Math.min(20, cam.dist + e.deltaY * 0.006));
+    }, { passive: false });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        cam.dist = Math.max(4.5, Math.min(20, cam.dist - (d - pinchDist) * 0.02));
+        pinchDist = d;
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // 4. UI & MODALS LOGIC
+    // =========================================================================
+    function startExperience() {
+      const ov = document.getElementById('startOverlay');
+      if (ov) ov.classList.add('fade-out');
+    }
+
+    function toggleAutoRotate() {
+      cam.autoRotate = !cam.autoRotate;
+      document.getElementById('autoRotateBtn').textContent = cam.autoRotate ? '⟳ Auto-Rotate: ON' : '⟳ Auto-Rotate: OFF';
+    }
+
+    function zoomBy(delta) {
+      cam.dist = Math.max(4.5, Math.min(20, cam.dist + delta));
+    }
+
+    function resetCameraView() {
+      cam.yaw = DEFAULT_CAM.yaw;
+      cam.pitch = DEFAULT_CAM.pitch;
+      cam.dist = DEFAULT_CAM.dist;
+      showToast('↺ View Reset • መደበኛ እይታ');
+    }
+
+    const DEFAULT_HUD_HINT = '360° Drag to Rotate • Pinch/Scroll to Zoom • Tap any Board';
+    let secretTapTimestamps = [];
+    let secretHintResetTimer = null;
+
+    function updateSecretHudIndicator(count) {
+      const ydEl = document.getElementById('ydSecretTrigger');
+      if (!ydEl) return;
+      clearTimeout(secretHintResetTimer);
+
+      if (count > 0 && count < 5) {
+        ydEl.textContent = `YD • ${count}/5`;
+        ydEl.style.borderColor = 'rgba(56, 189, 248, 0.85)';
+        ydEl.style.color = '#7dd3fc';
+        secretHintResetTimer = setTimeout(() => {
+          secretTapTimestamps = [];
+          ydEl.textContent = 'YD';
+          ydEl.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+          ydEl.style.color = 'rgba(255, 255, 255, 0.62)';
+        }, 3000);
+      } else {
+        ydEl.textContent = 'YD';
+        ydEl.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+        ydEl.style.color = 'rgba(255, 255, 255, 0.62)';
+      }
+    }
+
+    function handleSecretFiveTap() {
+      const now = Date.now();
+      secretTapTimestamps = secretTapTimestamps.filter((ts) => now - ts <= 3000);
+      secretTapTimestamps.push(now);
+
+      const count = secretTapTimestamps.length;
+      if (count >= 5) {
+        secretTapTimestamps = [];
+        updateSecretHudIndicator(0);
+        requestSecretCodeGate('start');
+      } else {
+        updateSecretHudIndicator(count);
+      }
+    }
+
+    function requestSecretCodeGate(targetTab = 'start') {
+      pendingStudioTab = targetTab;
+      studioUnlocked = true;
+      showToast('🔓 Studio Opened');
+      openCustomizeModal(pendingStudioTab);
+    }
+
+    function openBoardModal(type) {
+      if (type === 'message') {
+        document.getElementById('messageDisplay').textContent = messageText;
+        document.getElementById('messageTextarea').value = messageText;
+        document.getElementById('messageModal').classList.add('active');
+      } else if (type === 'memories') {
+        renderMemoriesModal();
+        document.getElementById('memoriesModal').classList.add('active');
+      } else if (type === 'songs') {
+        renderSongsModal();
+        document.getElementById('songsModal').classList.add('active');
+      } else if (type === 'gift') {
+        renderGiftModal();
+        document.getElementById('giftModal').classList.add('active');
+      }
+    }
+
+    function renderGiftModal() {
+      const box = document.getElementById('giftBox3D');
+      const content = document.getElementById('giftSurpriseContent');
+      const btn = document.getElementById('revealSurpriseBtn');
+      const img = document.getElementById('giftSurpriseImg');
+      const vid = document.getElementById('giftSurpriseVideo');
+      const placeholder = document.getElementById('giftSurprisePlaceholder');
+      const vowEl = document.getElementById('giftVowText');
+      const celEl = document.getElementById('giftCelebrationBanner');
+
+      if (vowEl) vowEl.textContent = vowText;
+      if (celEl) celEl.textContent = celebrationText;
+
+      if (giftSurpriseRevealed) {
+        box.classList.add('opened');
+        box.textContent = '💖';
+        content.classList.remove('hidden');
+        btn.textContent = '✨ Surprise Revealed • ተከፍቷል 💖';
+      } else {
+        box.classList.remove('opened');
+        box.textContent = '🎁';
+        content.classList.add('hidden');
+        btn.textContent = '✨ Reveal Surprise • ምስጢር ቃል ክፈት';
+      }
+
+      img.classList.add('hidden');
+      vid.classList.add('hidden');
+      placeholder.classList.add('hidden');
+
+      if (giftMediaType === 'image' && giftMediaSrc) {
+        img.src = giftMediaSrc;
+        img.classList.remove('hidden');
+      } else if (giftMediaType === 'video' && giftMediaSrc) {
+        vid.src = giftMediaSrc;
+        vid.classList.remove('hidden');
+      } else {
+        placeholder.classList.remove('hidden');
+      }
+    }
+
+    function revealGiftSurprise() {
+      giftSurpriseRevealed = true;
+      renderGiftModal();
+    }
+
+    function handleGiftMediaUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.type.startsWith('video/')) {
+        giftMediaType = 'video';
+        giftMediaSrc = URL.createObjectURL(file);
+        giftSurpriseRevealed = true;
+        renderGiftModal();
+        showToast('✓ Gift Video Attached');
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          giftMediaType = 'image';
+          giftMediaSrc = reader.result;
+          try { localStorage.setItem('gift3d_surprise_media', giftMediaSrc); } catch (err) {}
+          giftSurpriseRevealed = true;
+          renderGiftModal();
+          showToast('✓ Gift Photo Saved');
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('active');
+      if (id === 'memoryLightbox') {
+        const vid = document.getElementById('lightboxVideo');
+        if (vid && !vid.paused) vid.pause();
+      }
+      if (id === 'giftModal') {
+        const gvid = document.getElementById('giftSurpriseVideo');
+        if (gvid && !gvid.paused) gvid.pause();
+      }
+    }
+
+    function handleBackdrop(e, id) {
+      if (e.target && e.target.id === id) closeModal(id);
+    }
+
+    function toggleMessageEdit() {
+      document.getElementById('messageEditBox').classList.toggle('hidden');
+    }
+
+    function saveCustomMessage() {
+      const val = document.getElementById('messageTextarea').value.trim();
+      if (!val) return;
+      messageText = val;
+      persistMetaState();
+      document.getElementById('messageDisplay').textContent = messageText;
+      document.getElementById('messageEditBox').classList.add('hidden');
+      showToast('✓ Love Letter Saved');
+    }
+
+    function switchMemoriesTab(tab) {
+      const gridView = document.getElementById('memoriesGridView');
+      const tlView = document.getElementById('memoriesTimelineView');
+      const b1 = document.getElementById('tabGridBtn');
+      const b2 = document.getElementById('tabTimelineBtn');
+      if (tab === 'grid') {
+        gridView.classList.remove('hidden');
+        tlView.classList.add('hidden');
+        b1.classList.add('active');
+        b2.classList.remove('active');
+      } else {
+        gridView.classList.add('hidden');
+        tlView.classList.remove('hidden');
+        b1.classList.remove('active');
+        b2.classList.add('active');
+        renderTimelineView();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderTimelineView() {
+      const container = document.getElementById('timelineContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      milestones.forEach((m) => {
+        const item = document.createElement('div');
+        item.className = 'tl-item';
+        item.innerHTML = `
+          <div class="tl-dot"></div>
+          <div class="tl-date">${escapeHtml(m.date)}</div>
+          <div class="tl-title">${escapeHtml(m.title)}</div>
+          <div class="tl-desc">${escapeHtml(m.desc)}</div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function drawSampleSceneToCanvas(targetCanvas, index, title, caption) {
+      if (!targetCanvas) return;
+      const g = targetCanvas.getContext('2d');
+      const w = targetCanvas.width;
+      const h = targetCanvas.height;
+      const theme = SAMPLE_SCENE_THEMES[index % SAMPLE_SCENE_THEMES.length];
+
+      const bg = g.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, theme.top);
+      bg.addColorStop(0.55, theme.mid);
+      bg.addColorStop(1, theme.bot);
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 9; i++) {
+        const bx = ((i * 97 + index * 53) % w);
+        const by = ((i * 67 + index * 31) % h);
+        const br = 14 + (i % 4) * 10;
+        g.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        g.beginPath();
+        g.arc(bx, by, br, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      g.save();
+      g.translate(w * 0.5, h * 0.44);
+      const hs = Math.min(w, h) * 0.14;
+      g.fillStyle = theme.accent;
+      g.beginPath();
+      g.moveTo(0, hs * 0.3);
+      g.bezierCurveTo(0, -hs * 0.2, -hs * 1.05, -hs * 0.2, -hs * 1.05, hs * 0.45);
+      g.bezierCurveTo(-hs * 1.05, hs * 0.95, -hs * 0.25, hs * 1.25, 0, hs * 1.55);
+      g.bezierCurveTo(hs * 0.25, hs * 1.25, hs * 1.05, hs * 0.95, hs * 1.05, hs * 0.45);
+      g.bezierCurveTo(hs * 1.05, -hs * 0.2, 0, -hs * 0.2, 0, hs * 0.3);
+      g.closePath();
+      g.fill();
+      g.restore();
+
+      g.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      g.fillRect(0, h * 0.72, w, h * 0.28);
+      g.fillStyle = '#ffffff';
+      g.font = `bold ${Math.max(12, Math.round(h * 0.06))}px sans-serif`;
+      g.textAlign = 'center';
+      g.fillText(title || `Memory ${index + 1}`, w * 0.5, h * 0.83, w * 0.9);
+      g.fillStyle = theme.accent;
+      g.font = `${Math.max(10, Math.round(h * 0.045))}px sans-serif`;
+      g.fillText(caption || theme.tag, w * 0.5, h * 0.93, w * 0.9);
+    }
+
+    function getMemorySampleDataUrl(index, title, caption) {
+      const c = document.createElement('canvas');
+      c.width = 240;
+      c.height = 170;
+      drawSampleSceneToCanvas(c, index, title, caption);
+      return c.toDataURL('image/png');
+    }
+
+    function renderMemoriesModal() {
+      renderTimelineView();
+      const grid = document.getElementById('memoriesGrid');
+      grid.innerHTML = '';
+      memories.forEach((mem, idx) => {
+        const card = document.createElement('div');
+        card.className = 'mem-card';
+        card.onclick = () => openMemoryLightbox(idx);
+        let thumbHtml = '';
+        if (mem.type === 'image' && mem.src) {
+          thumbHtml = `<img src="${mem.src}" alt="${escapeHtml(mem.label)}" class="mem-thumb" />`;
+        } else if (mem.type === 'video' && mem.src) {
+          thumbHtml = `<div class="mem-thumb">🎬 Video</div>`;
+        } else {
+          const sampleUrl = getMemorySampleDataUrl(idx, mem.label, mem.caption);
+          thumbHtml = `<img src="${sampleUrl}" alt="${escapeHtml(mem.label)}" class="mem-thumb" />`;
+        }
+        card.innerHTML = `${thumbHtml}<div class="mem-label">${escapeHtml(mem.label)}</div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    function openMemoryLightbox(idx) {
+      activeLightboxIndex = idx;
+      const mem = memories[idx];
+      document.getElementById('lightboxTitle').textContent = mem.label;
+      document.getElementById('lightboxMeta').textContent = mem.caption || 'Sample Scene • Upload your photo/video below';
+      document.getElementById('lightboxTitleInput').value = mem.label;
+      document.getElementById('lightboxCaptionInput').value = mem.caption || '';
+
+      const img = document.getElementById('lightboxImg');
+      const vid = document.getElementById('lightboxVideo');
+      const sampleC = document.getElementById('lightboxSampleCanvas');
+      img.classList.add('hidden');
+      vid.classList.add('hidden');
+      sampleC.classList.add('hidden');
+      if (mem.type === 'image' && mem.src) {
+        img.src = mem.src;
+        img.classList.remove('hidden');
+      } else if (mem.type === 'video' && mem.src) {
+        vid.src = mem.src;
+        vid.classList.remove('hidden');
+      } else {
+        sampleC.classList.remove('hidden');
+        drawSampleSceneToCanvas(sampleC, idx, mem.label, mem.caption);
+      }
+      document.getElementById('memoryLightbox').classList.add('active');
+    }
+
+    function saveLightboxDetails() {
+      const mem = memories[activeLightboxIndex];
+      if (!mem) return;
+      mem.label = document.getElementById('lightboxTitleInput').value.trim() || `Memory ${mem.id} 💖`;
+      mem.caption = document.getElementById('lightboxCaptionInput').value.trim();
+      persistMetaState();
+      openMemoryLightbox(activeLightboxIndex);
+      renderMemoriesModal();
+      showToast('✓ Memory Details Saved');
+    }
+
+    function clearLightboxMedia() {
+      const mem = memories[activeLightboxIndex];
+      if (!mem) return;
+      mem.type = 'none';
+      mem.src = '';
+      try { localStorage.removeItem(`gift3d_mem_${mem.id}`); } catch (e) {}
+      openMemoryLightbox(activeLightboxIndex);
+      renderMemoriesModal();
+      showToast('↺ Restored Sample Scene');
+    }
+
+    function handleMemoryUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const mem = memories[activeLightboxIndex];
+      if (file.type.startsWith('video/')) {
+        mem.type = 'video';
+        mem.src = URL.createObjectURL(file);
+        openMemoryLightbox(activeLightboxIndex);
+        renderMemoriesModal();
+        showToast('✓ Video Attached');
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          mem.type = 'image';
+          mem.src = reader.result;
+          try { localStorage.setItem(`gift3d_mem_${mem.id}`, mem.src); } catch (err) {}
+          openMemoryLightbox(activeLightboxIndex);
+          renderMemoriesModal();
+          showToast('✓ Photo Saved');
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function handleBulkMemoryUpload(e) {
+      const files = Array.from((e.target && e.target.files) || []).slice(0, memories.length);
+      if (!files.length) return;
+
+      let completed = 0;
+      const finishItem = () => {
+        completed += 1;
+        if (completed === files.length) {
+          renderMemoriesModal();
+          if (document.getElementById('customizeModal')?.classList.contains('active')) {
+            renderMemoriesEditor();
+          }
+          showToast(`✓ ${files.length} ፎቶዎች/ቪዲዮዎች በተሳካ ሁኔታ ገብተዋል!`);
+        }
+      };
+
+      files.forEach((file, idx) => {
+        const mem = memories[idx];
+        if (!mem) return finishItem();
+
+        if (file.type.startsWith('video/')) {
+          mem.type = 'video';
+          mem.src = URL.createObjectURL(file);
+          finishItem();
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            mem.type = 'image';
+            mem.src = reader.result;
+            try { localStorage.setItem(`gift3d_mem_${mem.id}`, mem.src); } catch (err) {}
+            finishItem();
+          };
+          reader.onerror = finishItem;
+          reader.readAsDataURL(file);
+        }
+      });
+
+      e.target.value = '';
+    }
+
+    function syncAudioProgressUi() {
+      const bar = document.getElementById('audioProgressBar');
+      const curEl = document.getElementById('audioCurrentTime');
+      const durEl = document.getElementById('audioDurationTime');
+      const banner = document.getElementById('nowPlayingBanner');
+      const song = songs[activeSongIndex];
+
+      if (banner && song) {
+        const artistPart = song.artist ? ` — ${song.artist}` : '';
+        banner.textContent = `${isPlaying ? '▶ Playing' : '⏸ Selected'}: ${song.title}${artistPart}`;
+      }
+
+      if (song && song.audioUrl && Number.isFinite(htmlAudio.duration) && htmlAudio.duration > 0) {
+        if (bar) bar.value = String((htmlAudio.currentTime / htmlAudio.duration) * 100);
+        if (curEl) curEl.textContent = formatTimeSec(htmlAudio.currentTime);
+        if (durEl) durEl.textContent = formatTimeSec(htmlAudio.duration);
+      } else {
+        if (curEl) curEl.textContent = formatTimeSec(synthElapsed);
+        if (durEl) durEl.textContent = song && song.audioUrl ? 'MP3 Track' : 'Harmonic Chime';
+        if (bar && !isPlaying && synthElapsed === 0) bar.value = '0';
+      }
+    }
+
+    function updateAudioVolume(val) {
+      htmlAudio.volume = Math.max(0, Math.min(1, parseFloat(val) || 0));
+    }
+
+    function seekAudioProgress(pct) {
+      const ratio = Math.max(0, Math.min(100, parseFloat(pct) || 0)) / 100;
+      const song = songs[activeSongIndex];
+      if (song && song.audioUrl && Number.isFinite(htmlAudio.duration) && htmlAudio.duration > 0) {
+        htmlAudio.currentTime = ratio * htmlAudio.duration;
+      } else {
+        synthElapsed = Math.round(ratio * 60);
+      }
+      syncAudioProgressUi();
+    }
+
+    function renderSongsModal() {
+      const list = document.getElementById('songsList');
+      list.innerHTML = '';
+      syncAudioProgressUi();
+      songs.forEach((song, idx) => {
+        const active = idx === activeSongIndex;
+        const row = document.createElement('div');
+        row.className = active ? 'song-row active' : 'song-row';
+        const subStatus = song.audioUrl ? '🎧 MP3 Uploaded' : '🎹 Harmonic Chime';
+        const artistLine = song.artist ? ` • ${escapeHtml(song.artist)}` : '';
+        row.innerHTML = `
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:800; font-size:14px; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${escapeHtml(song.icon)} ${escapeHtml(song.title)}
+            </div>
+            <div style="font-size:11px; margin-top:4px; color:${active && isPlaying ? '#86efac' : '#4ade80'};">
+              ${active && isPlaying ? '▸ Now Playing...' : '▶ Click to play'} • ${subStatus}${artistLine}
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <label class="btn-sm" style="padding:6px 10px;">
+              MP3
+              <input type="file" accept="audio/*" class="hidden" onchange="uploadSongAudio(event, ${idx})" />
+            </label>
+            <button type="button" class="play-btn" onclick="toggleSong(${idx})">
+              ${active && isPlaying ? '⏸' : '▶'}
+            </button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function stopAllAudio() {
+      if (synthInterval) { clearInterval(synthInterval); synthInterval = null; }
+      try { if (!htmlAudio.paused) htmlAudio.pause(); } catch (e) {}
+    }
+
+    function toggleSong(idx) {
+      if (activeSongIndex === idx && isPlaying) {
+        isPlaying = false;
+        stopAllAudio();
+      } else {
+        activeSongIndex = idx;
+        isPlaying = true;
+        stopAllAudio();
+        const song = songs[idx];
+        if (song.audioUrl) {
+          htmlAudio.src = song.audioUrl;
+          htmlAudio.play().catch(() => {});
+        } else {
+          playHarmonicChime(song.notes);
+        }
+      }
+      renderSongsModal();
+    }
+
+    function uploadSongAudio(e, idx) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      songs[idx].audioUrl = URL.createObjectURL(file);
+      if (!songs[idx].title || songs[idx].title.startsWith('Song ')) {
+        songs[idx].title = file.name.replace(/\.[^/.]+$/, '');
+      }
+      activeSongIndex = idx;
+      isPlaying = true;
+      stopAllAudio();
+      htmlAudio.src = songs[idx].audioUrl;
+      htmlAudio.play().catch(() => {});
+      renderSongsModal();
+      showToast('✓ MP3 Song Loaded');
+    }
+
+    function playHarmonicChime(notes) {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (e) {}
+
+      let step = 0;
+      const tick = () => {
+        if (!isPlaying) return;
+        synthElapsed += 0.6;
+        const bar = document.getElementById('audioProgressBar');
+        if (bar) bar.value = String(((synthElapsed % 60) / 60) * 100);
+        syncAudioProgressUi();
+
+        try {
+          if (audioCtx) {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(notes[step % notes.length], now);
+            const peakGain = Math.max(0.002, htmlAudio.volume * 0.08);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.58);
+          }
+        } catch (e) {}
+        step++;
+      };
+      tick();
+      synthInterval = setInterval(tick, 600);
+    }
+
+    function updateTogetherCounter() {
+      const parsed = new Date(`${anniversaryDateStr}T00:00:00`);
+      const startDate = Number.isNaN(parsed.getTime()) ? new Date('2023-02-14T00:00:00') : parsed;
+      const now = new Date();
+      let years = now.getFullYear() - startDate.getFullYear();
+      let months = now.getMonth() - startDate.getMonth();
+      let days = now.getDate() - startDate.getDate();
+      if (days < 0) {
+        months -= 1;
+        days += new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+      }
+      if (months < 0) {
+        years -= 1;
+        months += 12;
+      }
+      ['start', 'msg'].forEach((prefix) => {
+        const yEl = document.getElementById(prefix + 'Years');
+        const mEl = document.getElementById(prefix + 'Months');
+        const dEl = document.getElementById(prefix + 'Days');
+        if (yEl) yEl.textContent = Math.max(0, years);
+        if (mEl) mEl.textContent = Math.max(0, months);
+        if (dEl) dEl.textContent = Math.max(0, days);
+      });
+    }
+
+    // =========================================================================
+    // 5. SECRET CODE STUDIO LOGIC
+    // =========================================================================
+    function syncStartLabels() {
+      const tEl = document.getElementById('startTitleEl');
+      const sEl = document.getElementById('startSubEl');
+      const dEl = document.getElementById('anniversaryDateLabel');
+      if (tEl) tEl.textContent = startTitleText;
+      if (sEl) sEl.textContent = startSubText;
+      if (dEl) dEl.textContent = anniversaryDateStr;
+    }
+
+    function openCustomizeModal(initialTab = 'start') {
+      document.getElementById('cfgStartTitle').value = startTitleText;
+      document.getElementById('cfgStartSub').value = startSubText;
+      document.getElementById('cfgAnniversaryDate').value = anniversaryDateStr;
+      document.getElementById('cfgMessageText').value = messageText;
+      document.getElementById('cfgVowText').value = vowText;
+      document.getElementById('cfgCelebrationText').value = celebrationText;
+
+      updateCoupleModeStatus();
+      renderMilestoneEditor();
+      renderMemoriesEditor();
+      renderSongsEditor();
+      switchCustomizeTab(initialTab);
+
+      document.getElementById('customizeModal').classList.add('active');
+    }
+
+    function switchCustomizeTab(tabName) {
+      document.querySelectorAll('.custom-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.ctab === tabName);
+      });
+      document.querySelectorAll('.ctab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `ctab-${tabName}`);
+      });
+    }
+
+    function saveStartConfig() {
+      startTitleText = document.getElementById('cfgStartTitle').value.trim() || startTitleText;
+      startSubText = document.getElementById('cfgStartSub').value.trim() || startSubText;
+      anniversaryDateStr = document.getElementById('cfgAnniversaryDate').value || anniversaryDateStr;
+      syncStartLabels();
+      updateTogetherCounter();
+      persistMetaState();
+      showToast('✓ Start & Counter Saved');
+    }
+
+    function updateCoupleModeStatus() {
+      const el = document.getElementById('coupleModeStatus');
+      if (!el) return;
+      el.textContent = customCouplePhotoSrc
+        ? 'Active: Custom Uploaded Couple Photo'
+        : 'Active: Lifelike 3D-Shaded Kissing Couple';
+    }
+
+    function handleCustomCouplePhoto(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        customCouplePhotoSrc = reader.result;
+        try { localStorage.setItem('gift3d_couple_photo', customCouplePhotoSrc); } catch (err) {}
+        syncCustomCoupleImage();
+        updateCoupleModeStatus();
+        showToast('✓ Custom Couple Photo Applied');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetCoupleSculpture() {
+      customCouplePhotoSrc = '';
+      customCoupleImgObj = null;
+      try { localStorage.removeItem('gift3d_couple_photo'); } catch (err) {}
+      updateCoupleModeStatus();
+      showToast('✓ Restored 3D Kissing Couple');
+    }
+
+    function saveMessageFromStudio() {
+      messageText = document.getElementById('cfgMessageText').value;
+      persistMetaState();
+      showToast('✓ Love Letter Saved');
+    }
+
+    function renderMilestoneEditor() {
+      const list = document.getElementById('milestoneEditorList');
+      if (!list) return;
+      list.innerHTML = '';
+      milestones.forEach((m, idx) => {
+        const card = document.createElement('div');
+        card.className = 'editor-card';
+        card.innerHTML = `
+          <div class="row-flex" style="justify-content:space-between; margin-bottom:6px;">
+            <strong style="font-size:12px; color:#fde047;">Milestone #${idx + 1}</strong>
+            <button type="button" class="btn-sm" style="padding:3px 8px; font-size:11px; background:rgba(239,68,68,0.2); border-color:#ef4444; color:#fca5a5;" onclick="removeMilestoneItem(${idx})">Remove</button>
+          </div>
+          <div class="field-group" style="margin-bottom:6px;">
+            <input type="text" class="field-input ms-date" value="${escapeHtml(m.date)}" placeholder="Date / ቀን" />
+          </div>
+          <div class="field-group" style="margin-bottom:6px;">
+            <input type="text" class="field-input ms-title" value="${escapeHtml(m.title)}" placeholder="Title / ርዕስ" />
+          </div>
+          <input type="text" class="field-input ms-desc" value="${escapeHtml(m.desc)}" placeholder="Short caption / ማብራሪያ" />
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function collectMilestonesFromDom() {
+      const cards = document.querySelectorAll('#milestoneEditorList .editor-card');
+      milestones = Array.from(cards).map((c, idx) => ({
+        date: c.querySelector('.ms-date').value.trim() || `Milestone ${idx + 1}`,
+        title: c.querySelector('.ms-title').value.trim() || `Memory ${idx + 1}`,
+        desc: c.querySelector('.ms-desc').value.trim() || ''
+      }));
+    }
+
+    function addMilestoneItem() {
+      collectMilestonesFromDom();
+      milestones.push({
+        date: 'New Date • አዲስ ቀን',
+        title: 'Special Moment ✨',
+        desc: 'የፍቅራችን አዲስ ትዝታ።'
+      });
+      renderMilestoneEditor();
+    }
+
+    function removeMilestoneItem(idx) {
+      collectMilestonesFromDom();
+      milestones.splice(idx, 1);
+      renderMilestoneEditor();
+    }
+
+    function saveMilestonesConfig() {
+      collectMilestonesFromDom();
+      persistMetaState();
+      renderTimelineView();
+      showToast('✓ Timeline Saved');
+    }
+
+    function renderMemoriesEditor() {
+      const list = document.getElementById('memoriesEditorList');
+      if (!list) return;
+      list.innerHTML = '';
+      memories.forEach((m, idx) => {
+        const row = document.createElement('div');
+        row.className = 'editor-card row-flex';
+        row.innerHTML = `
+          <span style="font-size:12px; color:#fde047; font-weight:700; min-width:68px;">Slot ${idx + 1}:</span>
+          <input type="text" class="field-input mem-title-input" style="flex:1;" value="${escapeHtml(m.label)}" />
+          <button type="button" class="btn-sm" onclick="closeModal('customizeModal'); openMemoryLightbox(${idx});">Media</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function saveMemoriesCaptions() {
+      const inputs = document.querySelectorAll('#memoriesEditorList .mem-title-input');
+      inputs.forEach((inp, idx) => {
+        if (memories[idx]) {
+          memories[idx].label = inp.value.trim() || `Memory ${idx + 1} 💖`;
+        }
+      });
+      persistMetaState();
+      renderMemoriesModal();
+      showToast('✓ Memory Titles Saved');
+    }
+
+    function renderSongsEditor() {
+      const list = document.getElementById('songsEditorList');
+      if (!list) return;
+      list.innerHTML = '';
+      songs.forEach((s, idx) => {
+        const card = document.createElement('div');
+        card.className = 'editor-card';
+        card.innerHTML = `
+          <div class="row-flex" style="margin-bottom:6px;">
+            <input type="text" class="field-input song-icon-input" style="width:56px; text-align:center;" value="${escapeHtml(s.icon)}" />
+            <input type="text" class="field-input song-title-input" style="flex:1; min-width:150px;" value="${escapeHtml(s.title)}" placeholder="Song title" />
+            <button type="button" class="btn-sm" style="background:rgba(239,68,68,0.2); border-color:#ef4444; color:#fca5a5;" onclick="removeSongItem(${idx})">✕</button>
+          </div>
+          <div class="row-flex">
+            <input type="text" class="field-input song-artist-input" style="flex:1; min-width:140px;" value="${escapeHtml(s.artist || '')}" placeholder="Artist / Singer (optional)" />
+            <label class="btn-sm" style="cursor:pointer; background:rgba(34,197,94,0.18); border-color:#22c55e; color:#86efac;">
+              🎵 Upload MP3
+              <input type="file" accept="audio/*" class="hidden" onchange="uploadSongAudio(event, ${idx})" />
+            </label>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function collectSongsFromDom() {
+      const cards = document.querySelectorAll('#songsEditorList .editor-card');
+      songs = Array.from(cards).map((c, idx) => {
+        const existing = songs[idx] || {};
+        return {
+          id: existing.id ?? idx,
+          icon: c.querySelector('.song-icon-input').value.trim() || '🎵',
+          title: c.querySelector('.song-title-input').value.trim() || `Song ${idx + 1}`,
+          artist: c.querySelector('.song-artist-input').value.trim() || '',
+          audioUrl: existing.audioUrl || '',
+          notes: existing.notes || [261.63, 329.63, 392.0, 440.0]
+        };
+      });
+      if (activeSongIndex >= songs.length) activeSongIndex = 0;
+    }
+
+    function addSongItem() {
+      collectSongsFromDom();
+      songs.push({
+        id: Date.now(),
+        icon: '🎶',
+        title: 'አዲስ የፍቅር ዘፈን • New Song',
+        artist: '',
+        audioUrl: '',
+        notes: [329.63, 392.0, 440.0, 523.25, 440.0, 392.0]
+      });
+      renderSongsEditor();
+    }
+
+    function removeSongItem(idx) {
+      if (songs.length <= 1) return;
+      collectSongsFromDom();
+      songs.splice(idx, 1);
+      renderSongsEditor();
+    }
+
+    function saveSongsConfig() {
+      collectSongsFromDom();
+      persistMetaState();
+      renderSongsModal();
+      showToast('✓ Songs Saved');
+    }
+
+    function saveVowsConfig() {
+      vowText = document.getElementById('cfgVowText').value;
+      celebrationText = document.getElementById('cfgCelebrationText').value.trim() || DEFAULT_CELEBRATION;
+      persistMetaState();
+      renderGiftModal();
+      showToast('✓ Vows & Celebration Saved');
+    }
+
+    function exportSettingsJson() {
+      const payload = {
+        startTitleText,
+        startSubText,
+        anniversaryDateStr,
+        messageText,
+        vowText,
+        celebrationText,
+        milestones,
+        memoryLabels: memories.map((m) => m.label),
+        songTitles: songs.map((s) => ({ id: s.id, icon: s.icon, title: s.title, artist: s.artist || '', notes: s.notes }))
+      };
+      document.getElementById('backupJsonArea').value = JSON.stringify(payload, null, 2);
+      showToast('✓ JSON Exported');
+    }
+
+    function importSettingsJson(e) {
+      const file = e.target.files && e.target.files[0];
+      const applyJsonText = (txt) => {
+        try {
+          const d = JSON.parse(txt);
+          if (d.startTitleText) startTitleText = d.startTitleText;
+          if (d.startSubText) startSubText = d.startSubText;
+          if (d.anniversaryDateStr) anniversaryDateStr = d.anniversaryDateStr;
+          if (d.messageText) messageText = d.messageText;
+          if (d.vowText) vowText = d.vowText;
+          if (d.celebrationText) celebrationText = d.celebrationText;
+          if (Array.isArray(d.milestones)) milestones = d.milestones;
+          if (Array.isArray(d.memoryLabels)) {
+            d.memoryLabels.forEach((lbl, idx) => {
+              if (memories[idx] && lbl) memories[idx].label = lbl;
+            });
+          }
+          if (Array.isArray(d.songTitles) && d.songTitles.length) {
+            songs = d.songTitles.map((st, idx) => ({
+              id: st.id ?? idx,
+              icon: st.icon || '🎵',
+              title: st.title || `Song ${idx + 1}`,
+              artist: st.artist || '',
+              audioUrl: songs[idx] ? songs[idx].audioUrl || '' : '',
+              notes: st.notes || [261.63, 329.63, 392.0, 440.0]
+            }));
+          }
+          persistMetaState();
+          syncStartLabels();
+          updateTogetherCounter();
+          renderGiftModal();
+          renderMemoriesModal();
+          renderSongsModal();
+          openCustomizeModal('start');
+          showToast('✓ Settings Imported');
+        } catch (err) {
+          showToast('⚠ Invalid JSON');
+        }
+      };
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('backupJsonArea').value = reader.result;
+          applyJsonText(reader.result);
+        };
+        reader.readAsText(file);
+      } else {
+        const areaVal = document.getElementById('backupJsonArea').value.trim();
+        if (areaVal) applyJsonText(areaVal);
+      }
+    }
+
+    function resetAllDefaults() {
+      startTitleText = 'POV:- በስራ ማህል DIGITAL GIFT ሲላክልሽ';
+      startSubText = 'የፍቅር ስጦታ 💖';
+      anniversaryDateStr = '2023-02-14';
+      messageText = DEFAULT_MESSAGE;
+      vowText = DEFAULT_VOW;
+      celebrationText = DEFAULT_CELEBRATION;
+      milestones = JSON.parse(JSON.stringify(DEFAULT_MILESTONES));
+      songs = JSON.parse(JSON.stringify(DEFAULT_SONGS));
+      memories.forEach((m, idx) => {
+        m.label = `Memory ${idx + 1} 💖`;
+        m.type = 'none';
+        m.src = '';
+        try { localStorage.removeItem(`gift3d_mem_${idx + 1}`); } catch (e) {}
+      });
+      giftMediaSrc = '';
+      giftMediaType = 'none';
+      customCouplePhotoSrc = '';
+      customCoupleImgObj = null;
+      try {
+        localStorage.removeItem('gift3d_surprise_media');
+        localStorage.removeItem('gift3d_surprise_photo');
+        localStorage.removeItem('gift3d_couple_photo');
+      } catch (e) {}
+      persistMetaState();
+      syncStartLabels();
+      updateTogetherCounter();
+      renderGiftModal();
+      renderMemoriesModal();
+      renderSongsModal();
+      openCustomizeModal('start');
+      showToast('✓ Reset to Defaults');
+    }
+
+    // Boot cleanly
+    syncStartLabels();
+    updateTogetherCounter();
+    setInterval(updateTogetherCounter, 60000);
+    renderLoop();
+  </script>
+</body>
+</html>
